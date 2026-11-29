@@ -94,7 +94,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
+from sim_version import isaac_sim_version
 
 # Minimal single-DOF revolute fixture. base_link is fixed to the world
 # (fix_base=True at conversion); arm_link swings about a VERTICAL (+Z) axis so

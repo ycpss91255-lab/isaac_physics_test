@@ -75,7 +75,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
+from sim_version import isaac_sim_version
 
 # Serial vertical prismatic stack. base_link is fixed to the world
 # (fix_base=True at conversion). Each link_i is a moving mass free to slide

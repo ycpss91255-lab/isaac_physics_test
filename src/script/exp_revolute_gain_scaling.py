@@ -30,7 +30,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
+from sim_version import isaac_sim_version
 
 _DEG2RAD = math.pi / 180.0
 _REL_TOL = 1e-4

@@ -81,7 +81,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
+from sim_version import isaac_sim_version
 
 # Minimal single-DOF prismatic lift. base_link is fixed to the world
 # (fix_base=True at conversion); lift_link is a LIGHT platform (default 0.1 kg)

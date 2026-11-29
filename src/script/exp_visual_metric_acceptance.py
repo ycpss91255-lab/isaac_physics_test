@@ -66,7 +66,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
+from sim_version import isaac_sim_version
 
 # Shared render helpers live next to this driver; make them importable however
 # the driver is invoked (as a script, or imported by another driver on a

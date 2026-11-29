@@ -29,7 +29,10 @@ import sys
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "script")
+)
+from sim_version import isaac_sim_version  # noqa: E402
 
 # Known authored values (distinct so any reorder/recompute is visible).
 _MASS = 7.5
