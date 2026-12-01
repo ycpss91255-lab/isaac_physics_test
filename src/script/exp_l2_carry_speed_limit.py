@@ -88,7 +88,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
+from sim_version import isaac_sim_version
 
 GRAVITY = 9.81
 

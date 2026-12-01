@@ -104,7 +104,7 @@ import time
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
+from sim_version import isaac_sim_version
 
 # Make the worktree's framework importable regardless of PYTHONPATH (the
 # committed env var may point at the MAIN checkout's framework, not this

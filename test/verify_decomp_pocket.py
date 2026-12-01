@@ -35,13 +35,13 @@ import sys
 import traceback
 from pathlib import Path
 
-from isaac_devkit.sim_version import isaac_sim_version
-
 # Shared render helpers live in src/script/ (isaac#266: a render product must
 # be configured for a converged still or every captured frame is speckled).
 _SCRIPT_DIR = Path(__file__).resolve().parents[1] / "src" / "script"
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
+
+from sim_version import isaac_sim_version  # noqa: E402
 
 GRAVITY = 9.81
 # U-channel = 3 boxes: base + left wall + right wall. Slot is the gap between
