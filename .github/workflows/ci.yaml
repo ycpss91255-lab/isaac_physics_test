@@ -37,6 +37,24 @@ jobs:
 
   # Single aggregate check for branch protection / merge queue (#17).
   # Add every new required job to `needs`.
+  sim-differences-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 tools/test_check_sim_differences.py
+      - name: Compare with peer main branches during rollout
+        continue-on-error: true
+        env:
+          REPOSITORY: ${{ github.event.repository.name }}
+        run: |
+          python3 tools/check_sim_differences.py "$REPOSITORY" || {
+            echo "::warning::Simulator differences sync failed. See the first difference or fetch error above."
+            exit 1
+          }
+
   ci-rollup:
     name: ci-rollup
     if: always()
