@@ -1,5 +1,7 @@
 # isaac_physics_test
 
+Simulator differences · [Isaac Sim](doc/SIM_DIFFERENCES.md) · [Gazebo](https://github.com/ycpss91255-lab/gazebo_physics_test/blob/main/doc/SIM_DIFFERENCES.md) · [MuJoCo](https://github.com/ycpss91255-lab/mujoco_physics_test/blob/main/doc/SIM_DIFFERENCES.md)
+
 **[English](README.md)** | **[繁體中文](doc/readme/README.zh-TW.md)** | **[简体中文](doc/readme/README.zh-CN.md)** | **[日本語](doc/readme/README.ja.md)**
 
 Isaac Sim physics experiments and forklift-specific control scripts extracted from [`ycpss91255-lab/isaac`](https://github.com/ycpss91255-lab/isaac) per the repo split ([isaac#309](https://github.com/ycpss91255-lab/isaac/issues/309)).
