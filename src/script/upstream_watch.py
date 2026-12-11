@@ -21,15 +21,20 @@ UPSTREAM_RE = re.compile(r"^Upstream:\s*([\w.-]+/[\w.-]+)#(\d+)", re.MULTILINE)
 MARKER_RE = re.compile(r"<!-- upstream-watch (\{.*?\}) -->", re.DOTALL)
 
 PATCH_RE = re.compile(
-    r"```(?:diff|patch)\b|\]\([^)]*\.(?:patch|diff)(?:\)|\?)|\.(?:patch|diff)\b|\bpatch(?:es)?\b",
-    re.IGNORECASE,
+    r"```(?:diff|patch)\b|^diff --git |^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@|^--- a/|\]\([^)]*\.(?:patch|diff)(?:\)|\?)|\.(?:patch|diff)\b|\bpatch(?:es)?\b",
+    re.IGNORECASE | re.MULTILINE,
 )
 VERSION_RE = re.compile(
     r"\bfixed in\b|\breleases?\b|\bv?\d+\.\d+(?:\.\d+)?\b", re.IGNORECASE
 )
 REQUEST_RE = re.compile(
-    r"\bcould you\b|\bcan you\b|\bplease try\b|\bplease share\b|\bwould you\b|\bneed more info",
+    r"\bcould you\b|\bcan you\b|\bwould you\b|\bneed more info"
+    r"|\bplease\s+(?:try|share|attach|test|provide|upload|send|confirm|check|verify|retest|post|include)\b",
     re.IGNORECASE,
+)
+
+LINK_RE = re.compile(
+    r"https?://github\.com/[\w.-]+/[\w.-]+/(?:pull/\d+|commit/[0-9a-f]{7,40})", re.IGNORECASE
 )
 
 OURS = "輪到我們"
@@ -76,28 +81,48 @@ def is_self(user, self_login):
 
 
 def parse_upstreams(body):
-    seen = []
+    seen, lowered = [], set()
     for repo, num in UPSTREAM_RE.findall(body or ""):
         ref = f"{repo}#{num}"
-        if ref not in seen:
+        if ref.lower() not in lowered:
+            lowered.add(ref.lower())
             seen.append(ref)
     return seen
 
 
-def parse_marker(comments):
-    """Return the state dict of the latest comment carrying a marker, or None."""
+def _valid_state(obj):
+    if not isinstance(obj, dict):
+        return None
+    clean = {k: v for k, v in obj.items() if isinstance(k, str) and isinstance(v, dict)}
+    return clean or None
+
+
+def parse_marker(comments, self_login=None):
+    """Return the state dict of the newest valid marker, or None.
+
+    Only comments written by a bot (or ``self_login`` when given) are trusted;
+    malformed markers are skipped so an older valid one still applies.
+    """
     for comment in sorted(comments, key=lambda c: c["id"], reverse=True):
-        match = MARKER_RE.search(comment.get("body") or "")
-        if match:
+        if self_login is not None:
+            user = comment.get("user")
+            if not (is_bot(user) or is_self(user, self_login)):
+                continue
+        for match in reversed(MARKER_RE.findall(comment.get("body") or "")):
             try:
-                return json.loads(match.group(1))
+                state = _valid_state(json.loads(match))
             except ValueError:
-                return None
+                continue
+            if state:
+                return state
     return None
 
 
 def render_marker(state):
-    return "<!-- upstream-watch " + json.dumps(state, sort_keys=True) + " -->"
+    # Escape <, > and & so labels can never terminate the HTML comment early.
+    raw = json.dumps(state, sort_keys=True)
+    raw = raw.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    return "<!-- upstream-watch " + raw + " -->"
 
 
 def timeline_keys(timeline):
@@ -110,7 +135,7 @@ def timeline_keys(timeline):
             if "pull_request" in issue:
                 repo = (issue.get("repository") or {}).get("full_name", "")
                 keys.add(f"pr:{repo}#{issue.get('number')}")
-        elif kind == "referenced":
+        elif kind in ("referenced", "closed"):
             if ev.get("commit_id"):
                 keys.add(f"commit:{ev['commit_id']}")
         elif kind == "connected":
@@ -176,6 +201,10 @@ def compare(ref, prev, data, self_login):
         if REQUEST_RE.search(body):
             flags.append("要求補資料/測試")
             owner = OURS
+        links = list(dict.fromkeys(m.group(0) for m in LINK_RE.finditer(body)))
+        if links:
+            flags.append("附 PR/commit 連結 " + " ".join(links))
+            owner = OURS
         if VERSION_RE.search(body):
             flags.append("提到版本/release")
         text = f"@{who} 新留言" + (f"（{'、'.join(flags)}）" if flags else "")
@@ -235,7 +264,7 @@ def run(repo, label, self_login, dry_run):
             report.append(f"WARNING #{num}: label '{label}' but no 'Upstream: OWNER/NAME#N' line")
             continue
         local_comments = gh_api(f"repos/{repo}/issues/{num}/comments?per_page=100", paginate=True)
-        marker = parse_marker(local_comments)
+        marker = parse_marker(local_comments, self_login)
         state = dict(marker or {})
         changes = []
         for ref in refs:

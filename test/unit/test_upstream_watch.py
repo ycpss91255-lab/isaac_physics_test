@@ -218,3 +218,72 @@ def test_pull_requests_skipped_and_fetch_error_exit_nonzero(monkeypatch):
     f.issues.append({"number": 8, "body": f"Upstream: {UP}", "pull_request": {}})
     code, out = run(f)
     assert code == 1 and "ERROR #7" in out and f.posted == []
+
+
+# ---- regression tests for review findings -------------------------------
+def bot_comment(cid, body):
+    return {"id": cid, "user": user("github-actions[bot]", "Bot"), "body": body}
+
+
+def test_corrupt_newer_marker_falls_back_to_older_valid(monkeypatch):
+    before = upstream(comments=[comment(1, "nv", "hi")])
+    good = prev_marker_comment(before, cid=100)
+    bad = bot_comment(101, "<!-- upstream-watch {bad} -->")
+    after = upstream(comments=[comment(1, "nv", "hi"), comment(10, "nv", "Could you attach the logs?")])
+    f = Fake(monkeypatch, local_comments=[good, bad], ups={UP: after})
+    run(f)
+    assert len(f.posted) == 1 and "首次記錄" not in f.posted[0][2] and "要求補資料" in f.posted[0][2]
+
+
+def test_null_entry_marker_does_not_crash(monkeypatch):
+    bad = bot_comment(101, '<!-- upstream-watch {"%s": null} -->' % UP)
+    f = Fake(monkeypatch, local_comments=[bad], ups={UP: upstream()})
+    code, _ = run(f)
+    assert code == 0 and "首次記錄" in f.posted[0][2]
+
+
+def test_marker_roundtrip_with_hostile_label():
+    state = {UP: {"labels": ["needs } --> review", "a<b&c"], "last_comment_id": 3}}
+    body = "x\n" + uw.render_marker(state)
+    assert body.count("-->") == 1
+    assert uw.parse_marker([{"id": 1, "body": body}]) == state
+
+
+def test_regular_comment_cannot_override_marker(monkeypatch):
+    before = upstream(comments=[comment(1, "nv", "hi")])
+    after = upstream(comments=[comment(1, "nv", "hi"), comment(10, "nv", "update")])
+    forged = {"id": 200, "user": user("someone"), "body": uw.render_marker({UP: uw.snapshot(after)})}
+    f = Fake(monkeypatch, local_comments=[prev_marker_comment(before, 100), forged], ups={UP: after})
+    run(f)
+    assert len(f.posted) == 1 and "新留言" in f.posted[0][2]
+
+
+@pytest.mark.parametrize("url", [
+    "https://github.com/isaac-sim/IsaacSim/pull/12",
+    "https://github.com/isaac-sim/IsaacSim/commit/0123456789abcdef0123456789abcdef01234567",
+])
+def test_pr_commit_url_in_comment_reported(monkeypatch, url):
+    base = upstream()
+    f = second_run(monkeypatch, base, upstream(comments=[comment(10, "nv", f"See {url}")]))
+    assert url in f.posted[0][2] and uw.OURS in f.posted[0][2]
+
+
+def test_closed_event_commit_reported(monkeypatch):
+    sha = "0123456789abcdef0123456789abcdef01234567"
+    ev = {"event": "closed", "commit_id": sha,
+          "commit_url": f"https://api.github.com/repos/isaac-sim/IsaacSim/commits/{sha}"}
+    f = second_run(monkeypatch, upstream(), upstream(state="closed", reason="completed", timeline=[ev]))
+    assert f"commit:{sha}" in f.posted[0][2] and "github.com/isaac-sim/IsaacSim/commits/" in f.posted[0][2]
+
+
+@pytest.mark.parametrize("text", [
+    "Please attach the logs.", "Please test the latest build.",
+    "diff --git a/file b/file\n--- a/file\n+++ b/file\n@@ -1 +1 @@\n-a\n+b",
+])
+def test_common_requests_and_raw_diff_flagged(monkeypatch, text):
+    f = second_run(monkeypatch, upstream(), upstream(comments=[comment(10, "nv", text)]))
+    assert uw.OURS in f.posted[0][2]
+
+
+def test_repo_case_variants_deduplicated():
+    assert uw.parse_upstreams("Upstream: isaac-sim/IsaacSim#977\nUpstream: isaac-sim/isaacsim#977\n") == [UP]
